@@ -1,10 +1,10 @@
 import random
-player = {
-    "health": 100, 
-    "defense": 0,
-    "gold": 100,
-    "atk_bns": 0
-}
+class Player:
+    def __init__(self, health=100, gold=100, atk_bns=0, defense=0):
+        self.health = health
+        self.gold = gold
+        self.atk_bns = atk_bns
+        self.defense = defense
 
 class Monster:
     def __init__(self, name, health, min_atk, max_atk, min_gold_drop, max_gold_drop):
@@ -17,8 +17,8 @@ class Monster:
         self.max_gold_drop = max_gold_drop
     def attack(self, player):
         raw_damage = random.randint(self.min_atk, self.max_atk)
-        actual_damage = max(0, raw_damage - player["defense"])
-        player["health"] -= actual_damage
+        actual_damage = max(0, raw_damage - player.defense)
+        player.health -= actual_damage
         return actual_damage
     def gold_drop(self):
         return random.randint(self.min_gold_drop, self.max_gold_drop)
@@ -33,11 +33,20 @@ class Vampire(Monster):
 class Goblin(Monster):
     def attack(self, player):
         actual_damage = super().attack(player)
-        gold_steal = actual_damage // 3
-        player["gold"] -= gold_steal
+        gold_steal = min(player.gold, actual_damage // 2)
+        player.gold -= gold_steal
         print(f"the Goblin stole {gold_steal} gold from you")
         return actual_damage
-
+class Dragon(Monster):
+    def attack(self, player):
+        if random.randint(1, 3) == 1:
+            raw_damage = random.randint(self.min_atk, self.max_atk) + 5
+            actual_damage = max(0, raw_damage - (player.defense // 2))
+            player.health -= actual_damage
+            print(f"the {self.name} unleashed a fire scorch")
+            return actual_damage
+        else:
+            return super().attack(player)
 shop_items = {
     "padded": {"cost": 30, "defense": 1, "item_type": "armour"},
     "leather": {"cost": 50, "defense": 2, "item_type": "armour"},
@@ -51,11 +60,12 @@ shop_items = {
     "battleaxe": {"cost": 200, "atk_bns": 4, "item_type": "weapon"},
     "greataxe": {"cost": 250, "atk_bns": 5, "item_type": "weapon"}
 }
+player = Player()
 def shop():
     items_in_shop = random.sample(list(shop_items.keys()), 3)
 
     while True:
-        print(f'\n SHOP, you have {player["gold"]} gold')
+        print(f'\n SHOP, you have {player.gold} gold')
         for item in items_in_shop:
             cost = shop_items[item]["cost"]
             
@@ -72,56 +82,67 @@ def shop():
             break
         elif buy in items_in_shop:
             cost = shop_items[buy]["cost"]
-            if player["gold"] >= cost:
-                player["gold"] -= cost
+            if player.gold >= cost:
+                player.gold -= cost
                 if shop_items[buy]["item_type"] == "armour":
-                    player["defense"] = shop_items[buy]["defense"]
+                    player.defense = shop_items[buy]["defense"]
                 elif shop_items[buy]["item_type"] == "weapon":
-                    player["atk_bns"] = shop_items[buy]["atk_bns"]
+                    player.atk_bns = shop_items[buy]["atk_bns"]
                 items_in_shop.remove(buy)
                 if shop_items[buy]["item_type"] == "armour":
-                    print(f"you equipped {buy}! defense is now {player['defense']}")
+                    print(f"you equipped {buy}! defense is now {player.defense}")
                 elif shop_items[buy]["item_type"] == "weapon":
-                    print(f"you equipped {buy}! attack bonus is now {player['atk_bns']}")
+                    print(f"you equipped {buy}! attack bonus is now {player.atk_bns}")
             else:
                 print("you don't have enough gold!")
         else:
             print("that item isn't in the shop right now")
-while player["health"] > 0:
-    enter_shop = input("do you want to go to the shop? (yes/no) ").lower()
-    if enter_shop == "yes":
+kills = 0
+boss_ambush = 15
+while player.health > 0:
+    if input("do you want to go to the shop? (yes/no) ").lower() == "yes":
         shop()
-    monster = random.choice([
-        Monster("Normal", 50, 5, 10, 10, 30),
-        Monster("Bulk", 100, 5, 10, 20, 60),
-        Monster("Heavy", 50, 10, 15, 40, 60),
-        Vampire("Vampire", 65, 5, 10, 30, 45),
-        Goblin("Goblin", 35, 5, 10, 10, 15)
-    ])
-    print(f"a {monster.name} appeared! ")
-    while player["health"] > 0 and monster.health > 0:
-        choice = ""
-        while choice not in ["n", "h"]:
-            choice = input("normal attack (n), or heavy attack (h): ").lower()
-        if choice == "n":
-            damage = random.randint(5,10) + player["atk_bns"]
-            monster.health -= damage
-            print(f'You dealt {damage} damage to the {monster.name} monster.')
-        elif choice == "h":
-            big_hit_chance = random.randint(1,2)
-            if big_hit_chance == 2:
-                damage = random.randint(15,20) + (player["atk_bns"] * 2)
-                monster.health -= damage
-                print(f'you dealt {damage} damage to the {monster.name} monster.')
-            elif big_hit_chance == 1:
-                print("You missed!")
-        if monster.health <= 0:
-            gold_earned = monster.gold_drop()
-            player["gold"] += gold_earned
-            print(f'You defeated the {monster.name} monster and earned {gold_earned} gold! Your total gold: {player["gold"]}')
-            player["health"] = 100
-        else:
-            monster_damage = monster.attack(player)
-            print(f"The {monster.name} monster did {monster_damage} damage, you now have {player['health']} health.")
 
-print(f'Game over! you have been defeated by {monster.name}')
+
+    if kills == boss_ambush:
+        print("a Dragon boss arrives!")
+        monster = Dragon("Dragon", 200, 12, 20, 500, 600)
+    else:
+        monster = random.choice([
+            Monster("Normal", 50, 5, 10, 10, 30),
+            Monster("Bulk", 100, 5, 10, 20, 60),
+            Monster("Heavy", 50, 10, 15, 40, 60),
+            Vampire("Vampire", 65, 5, 10, 30, 45),
+            Goblin("Goblin", 35, 5, 10, 10, 15)
+        ])
+        print(f"a {monster.name} appeared! ")
+    while player.health > 0 and monster.health > 0:
+            choice = ""
+            while choice not in ["n", "h"]:
+                choice = input("normal attack (n), or heavy attack (h): ").lower()
+            if choice == "n":
+                damage = random.randint(5,10) + player.atk_bns
+                monster.health -= damage
+                print(f'You dealt {damage} damage to the {monster.name} monster.')
+            elif choice == "h":
+                big_hit_chance = random.randint(1,2)
+                if big_hit_chance == 2:
+                    damage = random.randint(15,20) + (player.atk_bns * 2)
+                    monster.health -= damage
+                    print(f'you dealt {damage} damage to the {monster.name} monster.')
+                elif big_hit_chance == 1:
+                    print("You missed!")
+            if monster.health <= 0:
+                kills += 1
+                if isinstance(monster, Dragon) and monster.health <= 0:
+                    print("\n you have beat the game!")
+                    break
+                gold_earned = monster.gold_drop()
+                player.gold += gold_earned
+                print(f'You defeated the {monster.name} monster and earned {gold_earned} gold! Your total gold: {player.gold}')
+                player.health = 100
+            else:
+                monster_damage = monster.attack(player)
+                print(f"The {monster.name} did {monster_damage} damage, you now have {player.health} health.")
+    if player.health <= 0:
+        print(f'Game over! you have been defeated by {monster.name}')
